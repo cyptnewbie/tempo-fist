@@ -73,6 +73,17 @@
   #muteBtn { position:fixed; top:14px; right:16px; z-index:20; width:46px; height:46px; border-radius:50%;
     background:rgba(20,10,50,.75); border:2px solid #8b6bff; color:#fff; font-size:20px; cursor:pointer; }
   #muteBtn:hover { border-color:#ffd166; box-shadow:0 0 16px rgba(255,209,102,.6); }
+  /* rival story card: one English line before each rung, never blocks input */
+  #rivalCard { position:fixed; left:50%; bottom:11%; transform:translateX(-50%); z-index:9;
+    pointer-events:none; text-align:center; max-width:min(680px,92vw); padding:12px 26px 13px;
+    background:linear-gradient(180deg,rgba(24,10,54,.88),rgba(8,3,24,.92));
+    border:2px solid rgba(255,209,102,.75); border-radius:14px;
+    box-shadow:0 0 28px rgba(255,61,127,.35); transition:opacity .35s; }
+  #rivalCard .rc-name { font-size:clamp(15px,2.4vw,22px); font-weight:900; letter-spacing:.14em; color:#ffd166; }
+  #rivalCard .rc-line { font-size:clamp(14px,2.2vw,19px); font-style:italic; color:#f2ecff; line-height:1.4; margin-top:3px; }
+  #rivalCard .rc-meta { font-size:12px; letter-spacing:.22em; color:#9fe8ff; margin-top:5px; text-transform:uppercase; }
+  @media (max-height:800px){ h1.title{font-size:64px} .tagline{font-size:13.5px}
+    .btn{padding:10px 26px;font-size:16px} .overlay{gap:7px;padding:12px} }
   @media (max-height:700px){ h1.title{font-size:52px} .tagline{font-size:13px}
     .btn{padding:8px 22px;font-size:15px} .btn.small{padding:6px 16px;font-size:13px}
     .overlay{gap:7px;padding:10px} .subtitle{font-size:12px} }
@@ -94,13 +105,18 @@
 <body>
 <canvas id="game"></canvas>
 <button id="muteBtn" title="Mute (M)" aria-label="Toggle sound">♪</button>
+<div id="rivalCard" class="hidden" aria-live="polite">
+  <div class="rc-name" id="rcName"></div>
+  <div class="rc-line" id="rcLine"></div>
+  <div class="rc-meta" id="rcMeta"></div>
+</div>
 
 <!-- MAIN MENU -->
 <div id="menu" class="overlay">
   <h1 class="title">TEMPO<br>FIST</h1>
   <div class="subtitle">Rhythm Arena Fighter</div>
   <p class="tagline">Pick one of <b style="color:#ffd166">4 fighters</b>, then climb 8 rivals on one heartbeat. Land your strikes <b style="color:#ffd166">on the beat</b>
-    to deal bonus damage and build your combo multiplier. Every rung is faster — <b style="color:#ffd166">100 to 152 BPM</b> — so climb, stack upgrades, dethrone the Maestro.</p>
+    to deal bonus damage and build your combo multiplier. <b style="color:#ffd166">Your combo builds the song</b> — bass, arp, lead and hats drop in as it climbs, and fall out when it dies. Every rung is faster — <b style="color:#ffd166">100 to 152 BPM</b> — so climb, stack upgrades, dethrone the Maestro.</p>
   <button class="btn gold" id="btnLadder">» Play Ladder</button>
   <div class="btnrow"><button class="btn" id="btnVersus">VS Versus 2P</button><button class="btn" id="btnEncore">♪ Encore Endless</button></div>
   <button class="btn small" id="btnDifficulty">Difficulty: Normal</button>
@@ -130,6 +146,9 @@
        and each fighter brings their own groove. Watch the <b>beat ring</b> at the top of the HUD —
        when it flashes, that's the beat. A hit landing <b>on the beat</b> deals <b style="color:#ffd166">+60% damage</b>,
        grows your <b>combo multiplier</b> and charges your special meter faster. Off-beat hits deal normal damage.
+       Your combo also <b>builds the music</b>: at combo 2 the bass stem drops in, combo 4 adds a chord arp,
+       combo 6 adds the lead, combo 9 adds 16th-note hats — and every stem falls out the moment your combo dies.
+       Headphones recommended: you are conducting with your fists.
        The floor, lanterns and music all pulse with the beat — feel it, don't count it.
        Beware <b>Velvet Viper</b>: she strikes <b>off-beat</b>, on the half-beat between flashes.</p>
     <h3>CONTROLS</h3>
@@ -246,14 +265,20 @@ const store = {
    react: AI decision interval (s) — higher = slower/fairer.
    skill: 0..1 block/dodge quality. dmg/hp/speed scale the body. */
 const OPPONENTS = [
-  { name:"PIP THE ROOKIE",   title:"Warm-up Act",        hue:95,  style:"aggro", hp:82,  dmg:0.62, speed:0.88, react:0.46, skill:0.12, bpm:100, look:"rookie" },
-  { name:"MIRA THE WALL",    title:"The Patient Guard",  hue:205, style:"guard", hp:100, dmg:0.80, speed:0.92, react:0.40, skill:0.34, bpm:112, look:"wall" },
-  { name:"JOLT",             title:"Static Dancer",      hue:52,  style:"swift", hp:92,  dmg:0.88, speed:1.22, react:0.33, skill:0.30, bpm:120, look:"swift" },
-  { name:"BRUNO BOULDER",    title:"The Landslide",      hue:22,  style:"heavy", hp:138, dmg:1.22, speed:0.76, react:0.38, skill:0.26, bpm:126, look:"heavy" },
-  { name:"VELVET VIPER",     title:"She Fights Off-Beat",hue:320, style:"trick", hp:108, dmg:1.05, speed:1.10, react:0.28, skill:0.48, bpm:132, look:"viper" },
-  { name:"KAIJU KENJI",      title:"Dojo Destroyer",     hue:0,   style:"aggro", hp:126, dmg:1.18, speed:1.02, react:0.25, skill:0.55, bpm:138, look:"kenji" },
-  { name:"THE METRONOME",    title:"It Never Misses",    hue:265, style:"guard", hp:122, dmg:1.15, speed:1.06, react:0.21, skill:0.68, bpm:144, look:"metro" },
-  { name:"MAESTRO VEX",      title:"Conductor of Pain",  hue:285, style:"boss",  hp:150, dmg:1.24, speed:1.14, react:0.19, skill:0.70, bpm:152, look:"vex" }
+  { name:"PIP THE ROOKIE",   title:"Warm-up Act",        hue:95,  style:"aggro", hp:82,  dmg:0.62, speed:0.88, react:0.46, skill:0.12, bpm:100, look:"rookie", line:"Pip was your warm-up drummer — until Vex promised him a solo." },
+  { name:"MIRA THE WALL",    title:"The Patient Guard",  hue:205, style:"guard", hp:100, dmg:0.80, speed:0.92, react:0.40, skill:0.34, bpm:112, look:"wall", line:"Mira guards the door she once held open for you." },
+  { name:"JOLT",             title:"Static Dancer",      hue:52,  style:"swift", hp:92,  dmg:0.88, speed:1.22, react:0.33, skill:0.30, bpm:120, look:"swift", line:"Jolt learned your rhythm by stealing your practice tapes." },
+  { name:"BRUNO BOULDER",    title:"The Landslide",      hue:22,  style:"heavy", hp:138, dmg:1.22, speed:0.76, react:0.38, skill:0.26, bpm:126, look:"heavy", line:"Bruno carried your amps for years. Now he carries a grudge." },
+  { name:"VELVET VIPER",     title:"She Fights Off-Beat",hue:320, style:"trick", hp:108, dmg:1.05, speed:1.10, react:0.28, skill:0.48, bpm:132, look:"viper", line:"Viper was your duet partner. She left on the half-beat." },
+  { name:"KAIJU KENJI",      title:"Dojo Destroyer",     hue:0,   style:"aggro", hp:126, dmg:1.18, speed:1.02, react:0.25, skill:0.55, bpm:138, look:"kenji", line:"Kenji smashed your old dojo drum and called it applause." },
+  { name:"THE METRONOME",    title:"It Never Misses",    hue:265, style:"guard", hp:122, dmg:1.15, speed:1.06, react:0.21, skill:0.68, bpm:144, look:"metro", line:"Vex built it from your heartbeat, then taught it to hate you." },
+  { name:"MAESTRO VEX",      title:"Conductor of Pain",  hue:285, style:"boss",  hp:150, dmg:1.24, speed:1.14, react:0.19, skill:0.70, bpm:152, look:"vex", line:"Maestro Vex stole your final song. Take it back, beat by beat." }
+];
+
+/* two closing lines shown after Maestro Vex falls (champion screen) */
+const CHAMPION_LINES = [
+  "The stolen song was never his to conduct — it was yours, all along.",
+  "Now every rival who climbed with you hears the same heartbeat again."
 ];
 
 /* ---------- playable roster: 4 heroes, stat trade-offs + a beat passive ---------- */
@@ -308,9 +333,40 @@ const DIFFS = { easy:{label:"Easy", react:1.35, skill:-0.15, dmg:0.75},
                 hard:{label:"Hard", react:0.75, skill:0.15, dmg:1.25} };
 const ARENAS = ["PAGODA OF THE FIRST BEAT","NEON ROOFTOP","RAIN DOJO","THE MAESTRO'S STAGE"];
 
+/* ---------- combo stems: your combo builds the song ----------
+   Extra synth layers stacked ON TOP of each rival's own groove.
+   Tier is driven only by the player's on-beat combo count:
+     combo 0-1  tier 0  base rival track only
+     combo 2-3  tier 1  + BASS stem (octave bounce)
+     combo 4-5  tier 2  + ARP stem (chord arpeggio)
+     combo 6-8  tier 3  + LEAD stem (off-beat lead line)
+     combo 9+   tier 4  + HAT16 stem (16th hats + lead sparkle)
+   Combo timer expiry / round end / music stop -> tier 0, all stems out. */
+const STEM_LAYERS = ["bass","arp","lead","hat16"];
+const STEM_LABELS = { bass:"BASS IN", arp:"ARP IN", lead:"LEAD IN", hat16:"HATS IN — FULL MIX" };
+function stemTierForCombo(combo){
+  return combo>=9 ? 4 : combo>=6 ? 3 : combo>=4 ? 2 : combo>=2 ? 1 : 0;
+}
+function activeStemsForTier(tier){ return STEM_LAYERS.slice(0, tier); }
+
 /* ---------- WebAudio synth: music + sfx, starts on first interaction ---------- */
 const AudioSys = {
   ctx:null, master:null, muted:store.muted, nextBeat:0, beatCount:0, bpm:120, playing:false, track:2,
+  combo:0, stemTier:0, stemLog:[],
+  /* single entry point for combo -> stem tier; logs every tier change */
+  setCombo(combo, why){
+    const from = this.stemTier;
+    this.combo = Math.max(0, combo|0);
+    this.stemTier = stemTierForCombo(this.combo);
+    const changed = this.stemTier !== from;
+    if (changed){
+      this.stemLog.push({ combo:this.combo, from, to:this.stemTier,
+        stems:activeStemsForTier(this.stemTier), why:why||"" });
+      if (this.stemLog.length > 64) this.stemLog.shift();
+    }
+    return { tier:this.stemTier, from, changed, up:this.stemTier>from,
+             stems:activeStemsForTier(this.stemTier) };
+  },
   init(){
     if (this.ctx) { if (this.ctx.state==="suspended") this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -328,10 +384,11 @@ const AudioSys = {
   startMusic(bpm, track){
     this.init(); if (!this.ctx) return;
     this.bpm = bpm; this.track = track==null ? 2 : track; this.playing = true;
+    this.setCombo(0, "music-start"); // every rung starts from the base groove
     this.nextBeat = this.ctx.currentTime + 0.06; this.beatCount = 0;
     beatEpoch = performance.now()/1000 + 0.06; // visual beat clock aligned to audio
   },
-  stopMusic(){ this.playing = false; },
+  stopMusic(){ this.playing = false; this.setCombo(0, "music-stop"); },
   /* schedule kick/hat/bass ahead of time; called every frame */
   pump(){
     if (!this.ctx || !this.playing || this.muted && false) return;
@@ -374,6 +431,25 @@ const AudioSys = {
     if (ld > -90) this.tone(semi(TR.root*8,ld), t, 0.13, TR.leadVoice, 0.055);
     if (TR.stab && n%8===TR.stabAt){                              // chord stab
       [0,3,7].forEach(iv=>this.tone(semi(TR.root*4,iv), t, 0.22, "sawtooth", 0.035));
+    }
+    /* ---- combo stems, layered over the rival groove above ---- */
+    const tier = this.stemTier, step = n % 8, spb = 60/this.bpm;
+    if (tier >= 1){                                               // BASS: octave bounce in the gaps
+      const bp = [0,-99,12,-99,0,-99,10,12][step];
+      if (bp > -90) this.tone(semi(TR.root*2,bp), t, Math.min(0.34,48/this.bpm), "triangle", 0.20);
+    }
+    if (tier >= 2){                                               // ARP: chord tones, one per beat
+      const ap = [12,19,15,22,12,19,24,19][step];
+      this.tone(semi(TR.root*4,ap), t + spb*0.5, 0.16, "triangle", 0.045);
+    }
+    if (tier >= 3){                                               // LEAD: off-beat line answering the groove
+      const lp = [24,-99,27,24,-99,22,24,-99][step];
+      if (lp > -90) this.tone(semi(TR.root*4,lp), t + spb*0.5, 0.14, TR.leadVoice, 0.06);
+    }
+    if (tier >= 4){                                               // HAT16: 16th hats + sparkle octave
+      this.noise(t + 15/this.bpm, 0.03, TR.hat*0.9, true);
+      this.noise(t + 45/this.bpm, 0.03, TR.hat*0.9, true);
+      if (step % 2 === 0) this.tone(semi(TR.root*8,24), t + spb*0.75, 0.09, "sine", 0.035);
     }
   },
   sfx(name){
@@ -669,6 +745,11 @@ function applyHit(att, def, kind, baseDmg, now){
     att.comboMult = Math.min(3, 1 + att.combo*growth);
     mult = att.comboMult;
     dmg *= mult;
+    if (att.isPlayer){ /* combo builds the song: announce each stem dropping in */
+      const st = AudioSys.setCombo(att.combo, "on-beat-hit");
+      if (st.changed && st.up)
+        addFloater(att.x, att.y-252*s, "♪ "+STEM_LABELS[STEM_LAYERS[st.tier-1]], "#9fe8ff", 25);
+    }
   } else if (att.comboTimer > 0) {
     mult = att.comboMult; dmg *= mult; att.comboTimer = Math.max(att.comboTimer, 1.1);
   }
@@ -731,7 +812,9 @@ function updateFighter(f, foe, dt, now){
   f.flash = Math.max(0, f.flash - dt*6);
   f.dashCd = Math.max(0, f.dashCd - dt);
   f.counterT = Math.max(0, (f.counterT||0) - dt);
-  if (f.comboTimer > 0){ f.comboTimer -= dt; if (f.comboTimer<=0){ f.combo=0; f.comboMult=1; } }
+  if (f.comboTimer > 0){ f.comboTimer -= dt; if (f.comboTimer<=0){ f.combo=0; f.comboMult=1;
+    if (f.isPlayer){ const st=AudioSys.setCombo(0,"combo-expired"); /* stems fall out */
+      if (st.changed) addFloater(f.x, f.y-252*s, "♪ STEMS OUT", "#ff8fc0", 23); } } }
   /* stamina regen (not while blocking) */
   if (!f.blockHeld && f.state!=="guardbreak")
     f.stam = Math.min(f.maxStam, f.stam + dt * 26 * (f.isPlayer?upgrades.stamMul:1));
@@ -899,7 +982,24 @@ function showBanner(text, sub, dur, color){
 
 /* ---------- screen flow ---------- */
 const $ = id=>document.getElementById(id);
-function hideAll(){ ["menu","howto","upgrade","result","pause","select"].forEach(i=>$(i).classList.add("hidden")); }
+function hideAll(){ ["menu","howto","upgrade","result","pause","select"].forEach(i=>$(i).classList.add("hidden")); hideRivalCard(); }
+/* rival story card: 1 English line before each rung (ladder + encore) */
+let rivalCard = null, rivalCardTimer = 0;
+function showRivalCard(opp, idx){
+  rivalCard = { name:opp.name, line:opp.line||"", bpm:opp.bpm, rung:idx+1, visible:true };
+  $("rcName").textContent = opp.name;
+  $("rcLine").textContent = "“" + (opp.line||"") + "”";
+  $("rcMeta").textContent = "Rung " + (idx+1) + " / 8 · " + opp.title + " · " + opp.bpm + " BPM";
+  $("rivalCard").classList.remove("hidden");
+  clearTimeout(rivalCardTimer);
+  rivalCardTimer = setTimeout(hideRivalCard, 3400);
+}
+function hideRivalCard(){
+  const el = document.getElementById("rivalCard");
+  if (el) el.classList.add("hidden");
+  if (rivalCard) rivalCard.visible = false;
+  clearTimeout(rivalCardTimer);
+}
 function showSelect(forWhat){
   AudioSys.init();
   selectFor = forWhat; mode = "select"; hideAll();
@@ -1067,6 +1167,7 @@ function startMatch(idx){
   roundNum=1; particles=[]; floaters=[]; projectiles=[]; echoNotes=[]; shockwaves=[]; beatStreak=0;
   AudioSys.startMusic(opp.bpm, idx);
   beginRound(true);
+  showRivalCard(opp, idx); /* one-line story beat before the rung */
   if (!endless && idx+1>store.best && store.best<8) store.best=idx; // reached this opponent
 }
 function beginRound(first){
@@ -1080,6 +1181,7 @@ function beginRound(first){
   });
   roundTimer=60; roundState="intro"; roundStateT=0; koWinner=null; camZoom=1;
   echoNotes=[]; shockwaves=[];
+  AudioSys.setCombo(0, "round-start");
   if (versus){
     showBanner(first?(P.name+" vs "+E.name):("ROUND "+roundNum),
       first?"120 BPM · P1 WASD+JKL U · P2 Arrows + , . / ;":"First to win 2 rounds",1.5,"#ffd166");
@@ -1094,6 +1196,7 @@ function beginRound(first){
 function endRound(winner, loser, how){
   if (roundState==="over") return;
   roundState="over"; roundStateT=0; koWinner=winner;
+  AudioSys.setCombo(0, "round-over"); /* stems drop with the round */
   winner.wins++;
   if (how==="KO"){
     loser.ko=true; loser.state="ko"; loser.vx=winner.facing*420*fighterScale();
@@ -1196,6 +1299,7 @@ function showChampion(){
   $("resultTitle").className="bigmsg goldmsg";
   const grade = (acc>=55&&secs<480)?"S":(acc>=40||secs<420)?"A":acc>=25?"B":"C";
   $("resultStats").innerHTML="You dethroned <b>MAESTRO VEX</b> and cleared the ladder! Grade <b>"+grade+"</b><br>"+
+    "<i>“"+CHAMPION_LINES[0]+"”</i><br><i>“"+CHAMPION_LINES[1]+"”</i><br>"+
     "Score <b>"+runScore.toLocaleString()+"</b> · Time <b>"+mm+":"+ss+"</b><br>"+
     "On-beat hits <b>"+totalOnBeat+"/"+totalHits+" ("+acc+"%)</b><br>"+
     "Build: "+(upgrades.taken.join(" · ")||"none");
@@ -1982,7 +2086,7 @@ function drawStreak(now){
 function drawCombo(f,x,y,flip,now){
   if (f.combo<2 || f.comboTimer<=0) return;
   const s=fighterScale();
-  const pop=1+Math.max(0,f.comboTimer-2.0)*1.4;
+  const pop=1+Math.min(0.28,Math.max(0,f.comboTimer-2.0)*1.4);
   ctx.save(); ctx.translate(x,y); ctx.scale(pop,pop);
   ctx.textAlign=flip?"right":"left"; ctx.textBaseline="middle";
   ctx.font="900 "+Math.round(34*s+8)+"px 'Segoe UI',sans-serif";
@@ -1991,6 +2095,19 @@ function drawCombo(f,x,y,flip,now){
   ctx.font="800 "+Math.round(20*s+5)+"px 'Segoe UI',sans-serif";
   ctx.fillStyle="#ff8fc0";
   ctx.fillText("×"+f.comboMult.toFixed(1)+" COMBO", 0, 36*s+8);
+  if (!flip){ /* stem pips: which music layers your combo has switched on */
+    const tier=AudioSys.stemTier;
+    for (let i=0;i<4;i++){
+      ctx.beginPath();
+      ctx.arc((flip?-1:1)*(10*s+i*24*s), 64*s+12, 7*s+2, 0, TAU);
+      ctx.fillStyle = i<tier ? "#9fe8ff" : "rgba(255,255,255,.16)"; ctx.fill();
+      ctx.strokeStyle="rgba(159,232,255,.7)"; ctx.lineWidth=1.4; ctx.stroke();
+    }
+    ctx.font="800 "+Math.round(13*s+3)+"px 'Segoe UI',sans-serif";
+    ctx.fillStyle="#9fe8ff"; ctx.shadowBlur=8;
+    ctx.fillText(tier? "♪ STEMS: "+activeStemsForTier(tier).join("+").toUpperCase() : "♪ STEMS: —",
+                 0, 88*s+14);
+  }
   ctx.restore();
 }
 
@@ -2150,7 +2267,17 @@ window.TEMPO_FIST = {
   tryAttack, tryDash, trySpecial, tryJump, applyHit,
   setDifficulty(d){ if(DIFFS[d]){difficulty=d; store.diff=d; updateDifficultyUI();} },
   grantUpgrade(id){ const u=UPGRADES.find(x=>x.id===id); if(u){u.apply(upgrades); upgrades.taken.push(u.icon+" "+u.name);} return !!u; },
-  opponents: OPPONENTS, arenas: ARENAS
+  opponents: OPPONENTS, arenas: ARENAS,
+  /* combo stems + rival card (playtest / video A-B hooks) */
+  get audio(){return AudioSys;},
+  get stemTier(){return AudioSys.stemTier;},
+  get stemCombo(){return AudioSys.combo;},
+  get activeStems(){return activeStemsForTier(AudioSys.stemTier);},
+  get stemLog(){return AudioSys.stemLog.slice();},
+  setStemCombo(c){ return AudioSys.setCombo(c,"test"); },
+  stemTierForCombo, activeStemsForTier,
+  get rivalCard(){return rivalCard;},
+  championLines: CHAMPION_LINES
 };
 requestAnimationFrame(frame);
 </script>
